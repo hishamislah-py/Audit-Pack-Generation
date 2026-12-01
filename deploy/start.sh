@@ -9,13 +9,13 @@ mkdir -p "$WS" "$SECRETS"
 chmod 700 "$SECRETS"
 AUTH=$SECRETS/auth.json
 
-# Sign-in account from ANALYST_USERNAME / ANALYST_PASSWORD (deployment secrets). Only a PBKDF2 hash is stored.
-if [ -n "${ANALYST_USERNAME:-}" ] && [ -n "${ANALYST_PASSWORD:-}" ]; then
+# Sign-in account from DEMO_USERNAME / DEMO_PASSWORD (deployment secrets). Only a PBKDF2 hash is stored.
+if [ -n "${DEMO_USERNAME:-}" ] && [ -n "${DEMO_PASSWORD:-}" ]; then
   (cd /app/src/app && python -m smartparser.webapp.auth set-password --file "$AUTH" \
-      --username "$ANALYST_USERNAME" --password-env ANALYST_PASSWORD)
+      --username "$DEMO_USERNAME" --password-env DEMO_PASSWORD)
 fi
-unset ANALYST_PASSWORD
-[ -f "$AUTH" ] || { echo "No sign-in account: set ANALYST_USERNAME and ANALYST_PASSWORD."; exit 1; }
+unset DEMO_PASSWORD
+[ -f "$AUTH" ] || { echo "No sign-in account: set DEMO_USERNAME and DEMO_PASSWORD."; exit 1; }
 
 # AI investigations: the application reads the OpenAI key only from an env file (exact key allowlist), never from its
 # own environment. The file is written from the container environment when OPENAI_API_KEY is set. Model, timeout,
@@ -50,7 +50,7 @@ exec python -B -m smartparser.webapp.server \
   --root "$WS" \
   --authority tests/fixtures/review/test_authority_policy.json \
   --uc042-root /app/src/uc042 \
-  --reviewer-id "${ANALYST_USERNAME:-analyst@ringfence.demo}" --reviewer-role analyst --reviewer-kind TEST \
+  --reviewer-id "${DEMO_USERNAME:-analyst@ringfence.demo}" --reviewer-role analyst --reviewer-kind TEST \
   --auth-file "$AUTH" \
   --port 8780 \
   --demo-scenarios /app/src/demo_datasets/ringfence_demo_scenarios \

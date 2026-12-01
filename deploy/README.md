@@ -81,6 +81,37 @@ Upload-ready submissions:
 - `demo_datasets\september_2026\`: Clean Control, Dunmore TC04 (Smart Parser mapping) and Halden Brook (full journey). Each has a `_STEPS.md` walkthrough.
 - `demo_datasets\ringfence_demo_scenarios\`: the five scenarios the server offers as demo cases.
 
+## Docker / OpenShip deployment: the sign-in account
+
+The container (`Dockerfile`, `docker-compose.openship.yml`, `deploy/start.sh`) takes its one demo account from two
+deployment environment variables. These are the shared demo-login names used across the POCs:
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DEMO_USERNAME` | Yes | The sign-in username (an email address). It also labels system actions (`--reviewer-id`) |
+| `DEMO_PASSWORD` | Yes | Its password |
+
+Set both as OpenShip secrets, or in an untracked env file passed to `docker compose --env-file`. Never put their values
+in the repository: it is public. The Compose file forwards them with no default.
+
+On every start, `deploy/start.sh` runs the same `smartparser.webapp.auth set-password` command as section 2. It writes
+only a PBKDF2 hash to `/data/secrets/auth.json` on the `uc042-data` volume, then removes `DEMO_PASSWORD` from the
+environment before the server starts. Sign-in itself (session cookie, expiry, protected API, logout) is unchanged.
+
+| Situation | What happens |
+| --- | --- |
+| New volume, both variables set | The account is created. It is the only account |
+| New volume, a variable missing | The application never starts: the container exits with code 1 and `No sign-in account: set DEMO_USERNAME and DEMO_PASSWORD.` (`restart: unless-stopped` retries it) |
+| Restart with the same values | The same account. Its hash is rewritten with a new salt, and the password stays the same |
+| `DEMO_PASSWORD` changed | The new password applies from that start, and the old one stops working |
+| Variables removed, `auth.json` present | The server starts with the account already stored |
+| `DEMO_USERNAME` changed, or a volume that already holds another account | `set-password` **adds** the new account. Accounts already in `auth.json` **stay valid** |
+
+To make the demo account the only valid one on a volume that already holds other accounts: stop the container, delete
+only `/data/secrets/auth.json` (the workspace under `/data/ws` is untouched), and start again. The file is then
+recreated from `DEMO_USERNAME` / `DEMO_PASSWORD` alone. Cases owned by an earlier username stay readable but are
+read-only for the new account until they are reassigned.
+
 ## Tests
 
 ```bat
